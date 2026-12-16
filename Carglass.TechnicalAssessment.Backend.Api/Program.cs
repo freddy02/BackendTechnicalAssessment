@@ -1,10 +1,13 @@
 using Autofac;
 using Autofac.Extensions.DependencyInjection;
 using Carglass.TechnicalAssessment.Backend.Api.Middlewares;
+using Carglass.TechnicalAssessment.Backend.Api.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddControllers();
+builder.Services
+    .AddControllers()
+    .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new DateTimeJsonConverter()));
 builder.Services
     .AddEndpointsApiExplorer()
     .AddSwaggerGen()
