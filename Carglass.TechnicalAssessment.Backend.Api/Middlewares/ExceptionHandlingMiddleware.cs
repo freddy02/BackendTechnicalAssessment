@@ -45,6 +45,11 @@ public class ExceptionHandlingMiddleware
             Status = StatusCodes.Status400BadRequest,
             Title = validation.Message
         },
+        InvalidCredentialsException => new ProblemDetails
+        {
+            Status = StatusCodes.Status401Unauthorized,
+            Title = exception.Message
+        },
         EntityNotFoundException => new ProblemDetails
         {
             Status = StatusCodes.Status404NotFound,

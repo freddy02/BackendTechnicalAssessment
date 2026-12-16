@@ -1,7 +1,9 @@
 using Autofac;
 using Autofac.Extensions.DependencyInjection;
+using Carglass.TechnicalAssessment.Backend.Api.Authentication;
 using Carglass.TechnicalAssessment.Backend.Api.Middlewares;
 using Carglass.TechnicalAssessment.Backend.Api.Serialization;
+using Carglass.TechnicalAssessment.Backend.Api.Swagger;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -9,8 +11,8 @@ builder.Services
     .AddControllers()
     .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new DateTimeJsonConverter()));
 builder.Services
-    .AddEndpointsApiExplorer()
-    .AddSwaggerGen()
+    .AddApiDocumentation()
+    .AddJwtAndApiKeyAuthentication(builder.Configuration)
     .AddAutoMapper(typeof(Carglass.TechnicalAssessment.Backend.BL.Module).Assembly);
 
 builder.Host.UseServiceProviderFactory(new AutofacServiceProviderFactory());
@@ -34,6 +36,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection()
+   .UseAuthentication()
    .UseAuthorization();
 
 app.MapControllers();

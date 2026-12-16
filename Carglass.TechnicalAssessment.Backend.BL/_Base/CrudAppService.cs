@@ -106,12 +106,6 @@ internal abstract class CrudAppService<TDto, TEntity> : ICrudAppService<TDto>
 
     private void ValidateDto(TDto item)
     {
-        var validationResult = _validator.Validate(item);
-        if (!validationResult.IsValid)
-        {
-            throw new EntityValidationException(
-                $"El {EntityDisplayName} especificado no cumple los requisitos de validación.",
-                validationResult.ToDictionary());
-        }
+        _validator.EnsureValid(item, $"El {EntityDisplayName} especificado no cumple los requisitos de validación.");
     }
 }
