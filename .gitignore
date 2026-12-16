@@ -1,0 +1,11 @@
+.vs/
+.vscode/
+.idea/
+bin/
+obj/
+*.user
+*.suo
+TestResults/
+coverage/
+.env
+*.local.yaml
