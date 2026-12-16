@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: backend-api
+data:
+  ASPNETCORE_ENVIRONMENT: Production
+  Authentication__Jwt__Issuer: carglass-backend
+  Authentication__Jwt__Audience: carglass-backend
+  Authentication__Jwt__ExpirationMinutes: "60"
+  Cache__ExpirationSeconds: "60"
