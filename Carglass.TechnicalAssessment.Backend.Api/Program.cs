@@ -4,13 +4,19 @@ using Carglass.TechnicalAssessment.Backend.Api.Authentication;
 using Carglass.TechnicalAssessment.Backend.Api.Middlewares;
 using Carglass.TechnicalAssessment.Backend.Api.Serialization;
 using Carglass.TechnicalAssessment.Backend.Api.Swagger;
+using Carglass.TechnicalAssessment.Backend.BL;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services
     .AddControllers()
     .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new DateTimeJsonConverter()));
+builder.Services.AddOptions<CacheOptions>()
+    .Bind(builder.Configuration.GetSection(CacheOptions.SectionName))
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
 builder.Services
+    .AddMemoryCache()
     .AddApiDocumentation()
     .AddJwtAndApiKeyAuthentication(builder.Configuration)
     .AddAutoMapper(typeof(Carglass.TechnicalAssessment.Backend.BL.Module).Assembly);
