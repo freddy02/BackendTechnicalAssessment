@@ -8,10 +8,8 @@ public class ClientProfileConverter : Profile
 {
     public ClientProfileConverter()
     {
-        // Entity to Dto
         CreateMap<Client, ClientDto>();
 
-        // Dto to Entity
         CreateMap<ClientDto, Client>();
     }
 }
