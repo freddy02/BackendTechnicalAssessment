@@ -13,6 +13,9 @@ internal static class HttpClientExtensions
     public static Task<HttpResponseMessage> PostRawJsonAsync(this HttpClient client, string uri, string json) =>
         client.PostAsync(uri, new StringContent(json, Encoding.UTF8, "application/json"));
 
+    public static Task<HttpResponseMessage> PutRawJsonAsync(this HttpClient client, string uri, string json) =>
+        client.PutAsync(uri, new StringContent(json, Encoding.UTF8, "application/json"));
+
     public static async Task<JsonElement> AssertProblemAsync(this HttpResponseMessage response, HttpStatusCode expectedStatus)
     {
         Assert.Equal(expectedStatus, response.StatusCode);
