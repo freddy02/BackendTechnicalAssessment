@@ -1,4 +1,5 @@
-﻿using Autofac;
+using Autofac;
+using System.Reflection;
 
 namespace Carglass.TechnicalAssessment.Backend.DL;
 
@@ -11,6 +12,9 @@ public class Module : Autofac.Module
 
     private static void RegisterRepositories(ContainerBuilder builder)
     {
-        // TODO Implement repositories DI
+        builder.RegisterAssemblyTypes(Assembly.GetExecutingAssembly())
+            .Where(x => !x.IsAbstract && x.Name.EndsWith("IMRepository"))
+            .AsImplementedInterfaces()
+            .SingleInstance();
     }
 }
