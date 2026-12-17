@@ -3,7 +3,6 @@ using Carglass.TechnicalAssessment.Backend.DL.Repositories;
 using Carglass.TechnicalAssessment.Backend.Dtos;
 using Carglass.TechnicalAssessment.Backend.Entities;
 using Carglass.TechnicalAssessment.Backend.UnitTests.Builders;
-using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 
 namespace Carglass.TechnicalAssessment.Backend.UnitTests.Products;
@@ -11,12 +10,13 @@ namespace Carglass.TechnicalAssessment.Backend.UnitTests.Products;
 public class ProductAppServiceTests
 {
     private readonly ICrudRepository<Product> _productRepository = Substitute.For<ICrudRepository<Product>>();
+    private readonly IDomainEventPublisher _events = Substitute.For<IDomainEventPublisher>();
     private readonly ProductAppService _productAppService;
 
     public ProductAppServiceTests()
     {
         _productAppService = new ProductAppService(
-            _productRepository, TestMapper.Create(), new ProductDtoValidator(), NullLogger<ProductAppService>.Instance);
+            _productRepository, TestMapper.Create(), new ProductDtoValidator(), _events);
     }
 
     [Fact]
@@ -53,6 +53,7 @@ public class ProductAppServiceTests
         _productAppService.Create(new ProductBuilder().WithId(1).BuildDto());
 
         _productRepository.Received(1).Create(Arg.Is<Product>(x => x.Id == 1 && x.SoldAt == ProductBuilder.DefaultSoldAt));
+        _events.Received(1).Publish(Arg.Is<EntityCreated<Product>>(x => x.Entity.Id == 1));
     }
 
     [Fact]
@@ -73,6 +74,7 @@ public class ProductAppServiceTests
         _productAppService.Update(new ProductBuilder().WithId(1).WithProductName("Parabrisas").BuildDto());
 
         _productRepository.Received(1).Update(Arg.Is<Product>(x => x.ProductName == "Parabrisas"));
+        _events.Received(1).Publish(Arg.Is<EntityUpdated<Product>>(x => x.Entity.ProductName == "Parabrisas"));
     }
 
     [Fact]
@@ -83,5 +85,6 @@ public class ProductAppServiceTests
         _productAppService.Delete(new ProductBuilder().WithId(1).BuildDto());
 
         _productRepository.Received(1).Delete(Arg.Is<Product>(x => x.Id == 1));
+        _events.Received(1).Publish(Arg.Is<EntityDeleted<Product>>(x => x.Entity.Id == 1));
     }
 }

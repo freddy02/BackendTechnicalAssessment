@@ -5,7 +5,6 @@ using Carglass.TechnicalAssessment.Backend.Entities;
 using FluentValidation;
 using FluentValidation.Results;
 using Carglass.TechnicalAssessment.Backend.UnitTests.Builders;
-using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 
 namespace Carglass.TechnicalAssessment.Backend.UnitTests.Clients;
@@ -14,13 +13,14 @@ public class ClientAppServiceTests
 {
     private readonly IClientRepository _clientRepository = Substitute.For<IClientRepository>();
     private readonly IValidator<ClientDto> _clientValidator = Substitute.For<IValidator<ClientDto>>();
+    private readonly IDomainEventPublisher _events = Substitute.For<IDomainEventPublisher>();
     private readonly ClientAppService _clientAppService;
 
     public ClientAppServiceTests()
     {
         _clientValidator.Validate(Arg.Any<ClientDto>()).Returns(new ValidationResult());
         _clientAppService = new ClientAppService(
-            _clientRepository, TestMapper.Create(), _clientValidator, NullLogger<ClientAppService>.Instance);
+            _clientRepository, TestMapper.Create(), _clientValidator, _events);
     }
 
     [Fact]
@@ -59,6 +59,7 @@ public class ClientAppServiceTests
         _clientAppService.Create(new ClientBuilder().WithId(7).WithDocNum("87654321X").BuildDto());
 
         _clientRepository.Received(1).Create(Arg.Is<Client>(x => x.Id == 7 && x.DocNum == "87654321X"));
+        _events.Received(1).Publish(Arg.Is<EntityCreated<Client>>(x => x.Entity.Id == 7));
     }
 
     [Fact]
@@ -70,6 +71,7 @@ public class ClientAppServiceTests
 
         Assert.Equal("Ya existe un cliente con este Id", exception.Message);
         _clientRepository.DidNotReceive().Create(Arg.Any<Client>());
+        Assert.Empty(_events.ReceivedCalls());
     }
 
     [Fact]
@@ -102,6 +104,7 @@ public class ClientAppServiceTests
         _clientAppService.Update(new ClientBuilder().WithId(1).WithEmail("new@sample.com").BuildDto());
 
         _clientRepository.Received(1).Update(Arg.Is<Client>(x => x.Id == 1 && x.Email == "new@sample.com"));
+        _events.Received(1).Publish(Arg.Is<EntityUpdated<Client>>(x => x.Entity.Email == "new@sample.com"));
     }
 
     [Fact]
@@ -113,6 +116,7 @@ public class ClientAppServiceTests
         Assert.Throws<EntityConflictException>(() => _clientAppService.Update(new ClientBuilder().WithId(1).BuildDto()));
 
         _clientRepository.DidNotReceive().Update(Arg.Any<Client>());
+        Assert.Empty(_events.ReceivedCalls());
     }
 
     [Fact]
@@ -142,6 +146,7 @@ public class ClientAppServiceTests
         _clientAppService.Delete(new ClientDto { Id = 1 });
 
         _clientRepository.Received(1).Delete(Arg.Is<Client>(x => x.Id == 1));
+        _events.Received(1).Publish(Arg.Is<EntityDeleted<Client>>(x => x.Entity.Id == 1));
     }
 
     [Fact]
@@ -150,6 +155,7 @@ public class ClientAppServiceTests
         Assert.Throws<EntityNotFoundException>(() => _clientAppService.Delete(new ClientBuilder().BuildDto()));
 
         _clientRepository.DidNotReceive().Delete(Arg.Any<Client>());
+        Assert.Empty(_events.ReceivedCalls());
     }
 
     private void RejectValidation()
