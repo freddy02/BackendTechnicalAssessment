@@ -1,5 +1,5 @@
 using Carglass.TechnicalAssessment.Backend.DL.Repositories;
-using Carglass.TechnicalAssessment.Backend.UnitTests.Clients;
+using Carglass.TechnicalAssessment.Backend.UnitTests.Builders;
 
 namespace Carglass.TechnicalAssessment.Backend.UnitTests.Repositories;
 
@@ -10,7 +10,7 @@ public class ClientIMRepositoryTests
     [Fact]
     public void Create_AddsClient()
     {
-        var client = ClientBuilder.Entity(2);
+        var client = new ClientBuilder().WithId(2).BuildEntity();
 
         _repository.Create(client);
 
@@ -21,7 +21,7 @@ public class ClientIMRepositoryTests
     [Fact]
     public void Create_WhenIdExists_KeepsTheStoredClient()
     {
-        Assert.Throws<InvalidOperationException>(() => _repository.Create(ClientBuilder.Entity(1)));
+        Assert.Throws<InvalidOperationException>(() => _repository.Create(new ClientBuilder().WithId(1).BuildEntity()));
 
         Assert.Equal("Enriqueta", _repository.GetById(1)!.GivenName);
     }
@@ -29,7 +29,7 @@ public class ClientIMRepositoryTests
     [Fact]
     public void Update_ReplacesClient()
     {
-        _repository.Update(ClientBuilder.Entity(1));
+        _repository.Update(new ClientBuilder().WithId(1).BuildEntity());
 
         Assert.Equal("Ada", _repository.GetById(1)!.GivenName);
     }
@@ -37,7 +37,7 @@ public class ClientIMRepositoryTests
     [Fact]
     public void Update_WhenClientDoesNotExist_DoesNotCreateIt()
     {
-        Assert.Throws<InvalidOperationException>(() => _repository.Update(ClientBuilder.Entity(99)));
+        Assert.Throws<InvalidOperationException>(() => _repository.Update(new ClientBuilder().WithId(99).BuildEntity()));
 
         Assert.Null(_repository.GetById(99));
     }
@@ -45,7 +45,7 @@ public class ClientIMRepositoryTests
     [Fact]
     public void Delete_RemovesClient()
     {
-        _repository.Delete(ClientBuilder.Entity(1));
+        _repository.Delete(new ClientBuilder().WithId(1).BuildEntity());
 
         Assert.Empty(_repository.GetAll());
     }
@@ -53,7 +53,7 @@ public class ClientIMRepositoryTests
     [Fact]
     public void Delete_WhenClientDoesNotExist_Throws()
     {
-        Assert.Throws<InvalidOperationException>(() => _repository.Delete(ClientBuilder.Entity(99)));
+        Assert.Throws<InvalidOperationException>(() => _repository.Delete(new ClientBuilder().WithId(99).BuildEntity()));
     }
 
     [Theory]
@@ -70,7 +70,7 @@ public class ClientIMRepositoryTests
     {
         var clients = _repository.GetAll();
 
-        _repository.Create(ClientBuilder.Entity(2));
+        _repository.Create(new ClientBuilder().WithId(2).BuildEntity());
 
         Assert.Single(clients);
     }
@@ -86,7 +86,7 @@ public class ClientIMRepositoryTests
     [Fact]
     public void Create_WhenCalledConcurrently_KeepsEveryClient()
     {
-        Parallel.For(2, 1002, id => _repository.Create(ClientBuilder.Entity(id)));
+        Parallel.For(2, 1002, id => _repository.Create(new ClientBuilder().WithId(id).BuildEntity()));
 
         Assert.Equal(1001, _repository.GetAll().Count());
     }

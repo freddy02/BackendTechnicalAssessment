@@ -4,7 +4,7 @@ using Carglass.TechnicalAssessment.Backend.BL;
 using Carglass.TechnicalAssessment.Backend.DL.Repositories;
 using Carglass.TechnicalAssessment.Backend.Dtos;
 using Carglass.TechnicalAssessment.Backend.Entities;
-using Carglass.TechnicalAssessment.Backend.UnitTests.Clients;
+using Carglass.TechnicalAssessment.Backend.UnitTests.Builders;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -32,9 +32,9 @@ public sealed class CachedReadsTests : IDisposable
         builder.RegisterGeneric(typeof(NullLogger<>)).As(typeof(ILogger<>));
         _container = builder.Build();
 
-        _clientRepository.GetById(1).Returns(ClientBuilder.Entity(1));
-        _clientRepository.GetAll().Returns(new[] { ClientBuilder.Entity(1) });
-        _productRepository.GetById(1).Returns(new Product { Id = 1, ProductName = "Luna" });
+        _clientRepository.GetById(1).Returns(new ClientBuilder().WithId(1).BuildEntity());
+        _clientRepository.GetAll().Returns(new[] { new ClientBuilder().WithId(1).BuildEntity() });
+        _productRepository.GetById(1).Returns(new ProductBuilder().WithId(1).BuildEntity());
     }
 
     private IClientAppService Clients => _container.Resolve<IClientAppService>();
@@ -60,9 +60,9 @@ public sealed class CachedReadsTests : IDisposable
 
     public static TheoryData<Action<IClientAppService>> Writes => new()
     {
-        x => x.Create(ClientBuilder.Dto(2)),
-        x => x.Update(ClientBuilder.Dto(1)),
-        x => x.Delete(ClientBuilder.Dto(1))
+        x => x.Create(new ClientBuilder().WithId(2).BuildDto()),
+        x => x.Update(new ClientBuilder().WithId(1).BuildDto()),
+        x => x.Delete(new ClientBuilder().WithId(1).BuildDto())
     };
 
     [Theory]
@@ -82,7 +82,7 @@ public sealed class CachedReadsTests : IDisposable
     {
         Products.GetById(1);
 
-        Clients.Update(ClientBuilder.Dto(1));
+        Clients.Update(new ClientBuilder().WithId(1).BuildDto());
         Products.GetById(1);
 
         _productRepository.Received(1).GetById(1);
@@ -91,12 +91,12 @@ public sealed class CachedReadsTests : IDisposable
     [Fact]
     public void Write_DuringASlowRead_PreventsTheStaleValueFromBeingServedLater()
     {
-        var stale = new[] { ClientBuilder.Entity(1, "00000000T") };
-        var fresh = new[] { ClientBuilder.Entity(1) };
+        var stale = new[] { new ClientBuilder().WithId(1).WithDocNum("00000000T").BuildEntity() };
+        var fresh = new[] { new ClientBuilder().WithId(1).BuildEntity() };
         _clientRepository.GetAll().Returns(
             _ =>
             {
-                Clients.Update(ClientBuilder.Dto(1));
+                Clients.Update(new ClientBuilder().WithId(1).BuildDto());
                 return stale;
             },
             _ => fresh);
@@ -110,7 +110,7 @@ public sealed class CachedReadsTests : IDisposable
     public void MissingEntity_IsNotCached()
     {
         Assert.Throws<EntityNotFoundException>(() => Clients.GetById(5));
-        _clientRepository.GetById(5).Returns(ClientBuilder.Entity(5));
+        _clientRepository.GetById(5).Returns(new ClientBuilder().WithId(5).BuildEntity());
 
         Assert.Equal(5, Clients.GetById(5).Id);
     }

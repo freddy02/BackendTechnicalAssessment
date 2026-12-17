@@ -4,6 +4,7 @@ using Carglass.TechnicalAssessment.Backend.Dtos;
 using Carglass.TechnicalAssessment.Backend.Entities;
 using FluentValidation;
 using FluentValidation.Results;
+using Carglass.TechnicalAssessment.Backend.UnitTests.Builders;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 
@@ -25,7 +26,11 @@ public class ClientAppServiceTests
     [Fact]
     public void GetAll_ReturnsEveryClientMapped()
     {
-        _clientRepository.GetAll().Returns(new[] { ClientBuilder.Entity(1), ClientBuilder.Entity(2) });
+        _clientRepository.GetAll().Returns(new[]
+        {
+            new ClientBuilder().WithId(1).BuildEntity(),
+            new ClientBuilder().WithId(2).BuildEntity()
+        });
 
         var clients = _clientAppService.GetAll();
 
@@ -35,11 +40,11 @@ public class ClientAppServiceTests
     [Fact]
     public void GetById_WhenClientExists_ReturnsItMapped()
     {
-        _clientRepository.GetById(1).Returns(ClientBuilder.Entity(1));
+        _clientRepository.GetById(1).Returns(new ClientBuilder().WithId(1).BuildEntity());
 
         var client = _clientAppService.GetById(1);
 
-        Assert.Equivalent(ClientBuilder.Dto(1), client, strict: true);
+        Assert.Equivalent(new ClientBuilder().WithId(1).BuildDto(), client, strict: true);
     }
 
     [Fact]
@@ -51,7 +56,7 @@ public class ClientAppServiceTests
     [Fact]
     public void Create_WhenClientIsValid_StoresIt()
     {
-        _clientAppService.Create(ClientBuilder.Dto(7, docNum: "87654321X"));
+        _clientAppService.Create(new ClientBuilder().WithId(7).WithDocNum("87654321X").BuildDto());
 
         _clientRepository.Received(1).Create(Arg.Is<Client>(x => x.Id == 7 && x.DocNum == "87654321X"));
     }
@@ -59,9 +64,9 @@ public class ClientAppServiceTests
     [Fact]
     public void Create_WhenIdExists_ThrowsConflictAndDoesNotStore()
     {
-        _clientRepository.GetById(1).Returns(ClientBuilder.Entity(1));
+        _clientRepository.GetById(1).Returns(new ClientBuilder().WithId(1).BuildEntity());
 
-        var exception = Assert.Throws<EntityConflictException>(() => _clientAppService.Create(ClientBuilder.Dto(1)));
+        var exception = Assert.Throws<EntityConflictException>(() => _clientAppService.Create(new ClientBuilder().WithId(1).BuildDto()));
 
         Assert.Equal("Ya existe un cliente con este Id", exception.Message);
         _clientRepository.DidNotReceive().Create(Arg.Any<Client>());
@@ -70,9 +75,9 @@ public class ClientAppServiceTests
     [Fact]
     public void Create_WhenDocNumBelongsToAnotherClient_ThrowsConflictAndDoesNotStore()
     {
-        _clientRepository.GetByDocNum("12345678Z").Returns(ClientBuilder.Entity(1));
+        _clientRepository.GetByDocNum("12345678Z").Returns(new ClientBuilder().WithId(1).BuildEntity());
 
-        Assert.Throws<EntityConflictException>(() => _clientAppService.Create(ClientBuilder.Dto(2)));
+        Assert.Throws<EntityConflictException>(() => _clientAppService.Create(new ClientBuilder().WithId(2).BuildDto()));
 
         _clientRepository.DidNotReceive().Create(Arg.Any<Client>());
     }
@@ -82,7 +87,7 @@ public class ClientAppServiceTests
     {
         RejectValidation();
 
-        var exception = Assert.Throws<EntityValidationException>(() => _clientAppService.Create(ClientBuilder.Dto()));
+        var exception = Assert.Throws<EntityValidationException>(() => _clientAppService.Create(new ClientBuilder().BuildDto()));
 
         Assert.Equal(new[] { "invalid" }, exception.Errors["Email"]);
         Assert.Empty(_clientRepository.ReceivedCalls());
@@ -91,10 +96,10 @@ public class ClientAppServiceTests
     [Fact]
     public void Update_WhenClientKeepsItsOwnDocNum_StoresIt()
     {
-        _clientRepository.GetById(1).Returns(ClientBuilder.Entity(1));
-        _clientRepository.GetByDocNum("12345678Z").Returns(ClientBuilder.Entity(1));
+        _clientRepository.GetById(1).Returns(new ClientBuilder().WithId(1).BuildEntity());
+        _clientRepository.GetByDocNum("12345678Z").Returns(new ClientBuilder().WithId(1).BuildEntity());
 
-        _clientAppService.Update(ClientBuilder.Dto(1, email: "new@sample.com"));
+        _clientAppService.Update(new ClientBuilder().WithId(1).WithEmail("new@sample.com").BuildDto());
 
         _clientRepository.Received(1).Update(Arg.Is<Client>(x => x.Id == 1 && x.Email == "new@sample.com"));
     }
@@ -102,10 +107,10 @@ public class ClientAppServiceTests
     [Fact]
     public void Update_WhenDocNumBelongsToAnotherClient_ThrowsConflictAndDoesNotStore()
     {
-        _clientRepository.GetById(1).Returns(ClientBuilder.Entity(1));
-        _clientRepository.GetByDocNum("12345678Z").Returns(ClientBuilder.Entity(2));
+        _clientRepository.GetById(1).Returns(new ClientBuilder().WithId(1).BuildEntity());
+        _clientRepository.GetByDocNum("12345678Z").Returns(new ClientBuilder().WithId(2).BuildEntity());
 
-        Assert.Throws<EntityConflictException>(() => _clientAppService.Update(ClientBuilder.Dto(1)));
+        Assert.Throws<EntityConflictException>(() => _clientAppService.Update(new ClientBuilder().WithId(1).BuildDto()));
 
         _clientRepository.DidNotReceive().Update(Arg.Any<Client>());
     }
@@ -113,7 +118,7 @@ public class ClientAppServiceTests
     [Fact]
     public void Update_WhenClientDoesNotExist_ThrowsNotFoundAndDoesNotStore()
     {
-        Assert.Throws<EntityNotFoundException>(() => _clientAppService.Update(ClientBuilder.Dto()));
+        Assert.Throws<EntityNotFoundException>(() => _clientAppService.Update(new ClientBuilder().BuildDto()));
 
         _clientRepository.DidNotReceive().Update(Arg.Any<Client>());
     }
@@ -123,7 +128,7 @@ public class ClientAppServiceTests
     {
         RejectValidation();
 
-        Assert.Throws<EntityValidationException>(() => _clientAppService.Update(ClientBuilder.Dto()));
+        Assert.Throws<EntityValidationException>(() => _clientAppService.Update(new ClientBuilder().BuildDto()));
 
         Assert.Empty(_clientRepository.ReceivedCalls());
     }
@@ -132,7 +137,7 @@ public class ClientAppServiceTests
     public void Delete_WhenClientExists_RemovesItWithoutValidatingTheRestOfTheFields()
     {
         RejectValidation();
-        _clientRepository.GetById(1).Returns(ClientBuilder.Entity(1));
+        _clientRepository.GetById(1).Returns(new ClientBuilder().WithId(1).BuildEntity());
 
         _clientAppService.Delete(new ClientDto { Id = 1 });
 
@@ -142,7 +147,7 @@ public class ClientAppServiceTests
     [Fact]
     public void Delete_WhenClientDoesNotExist_ThrowsNotFound()
     {
-        Assert.Throws<EntityNotFoundException>(() => _clientAppService.Delete(ClientBuilder.Dto()));
+        Assert.Throws<EntityNotFoundException>(() => _clientAppService.Delete(new ClientBuilder().BuildDto()));
 
         _clientRepository.DidNotReceive().Delete(Arg.Any<Client>());
     }

@@ -1,4 +1,5 @@
 using Carglass.TechnicalAssessment.Backend.Dtos;
+using Carglass.TechnicalAssessment.Backend.UnitTests.Builders;
 using FluentValidation.TestHelper;
 
 namespace Carglass.TechnicalAssessment.Backend.UnitTests.Products;
@@ -10,13 +11,13 @@ public class ProductDtoValidatorTests
     [Fact]
     public void Validate_WhenIdAndNameArePresent_HasNoErrors()
     {
-        _validator.TestValidate(new ProductDto { Id = 1, ProductName = "Luna" }).ShouldNotHaveAnyValidationErrors();
+        _validator.TestValidate(new ProductBuilder().WithId(1).WithProductName("Luna").BuildDto()).ShouldNotHaveAnyValidationErrors();
     }
 
     [Fact]
     public void Validate_WhenIdIsDefault_ReportsId()
     {
-        _validator.TestValidate(new ProductDto { ProductName = "Luna" }).ShouldHaveValidationErrorFor(x => x.Id);
+        _validator.TestValidate(new ProductBuilder().WithId(0).BuildDto()).ShouldHaveValidationErrorFor(x => x.Id);
     }
 
     [Theory]
@@ -25,7 +26,7 @@ public class ProductDtoValidatorTests
     [InlineData(" ")]
     public void Validate_WhenNameIsMissing_ReportsProductName(string? name)
     {
-        _validator.TestValidate(new ProductDto { Id = 1, ProductName = name })
+        _validator.TestValidate(new ProductBuilder().WithProductName(name).BuildDto())
             .ShouldHaveValidationErrorFor(x => x.ProductName);
     }
 }

@@ -1,4 +1,5 @@
 using Carglass.TechnicalAssessment.Backend.Dtos;
+using Carglass.TechnicalAssessment.Backend.UnitTests.Builders;
 using FluentValidation.TestHelper;
 
 namespace Carglass.TechnicalAssessment.Backend.UnitTests.Clients;
@@ -15,7 +16,7 @@ public class ClientDtoValidatorTests
     [InlineData("passport", "1234")]
     public void Validate_WhenDocumentIsAcceptable_HasNoErrors(string docType, string docNum)
     {
-        _validator.TestValidate(ClientBuilder.Dto(docType: docType, docNum: docNum)).ShouldNotHaveAnyValidationErrors();
+        _validator.TestValidate(new ClientBuilder().WithDocType(docType).WithDocNum(docNum).BuildDto()).ShouldNotHaveAnyValidationErrors();
     }
 
     [Theory]
@@ -30,7 +31,7 @@ public class ClientDtoValidatorTests
     [InlineData("NIF", "X1234567L")]
     public void Validate_WhenNifFormatIsWrong_ReportsDocNum(string docType, string docNum)
     {
-        _validator.TestValidate(ClientBuilder.Dto(docType: docType, docNum: docNum))
+        _validator.TestValidate(new ClientBuilder().WithDocType(docType).WithDocNum(docNum).BuildDto())
             .ShouldHaveValidationErrorFor(x => x.DocNum)
             .WithErrorMessage("El NIF debe estar formado por 8 dígitos y 1 letra.");
     }
@@ -41,7 +42,7 @@ public class ClientDtoValidatorTests
     [InlineData(" ")]
     public void Validate_WhenDocNumIsMissing_ReportsOnlyThatItIsRequired(string? docNum)
     {
-        var result = _validator.TestValidate(ClientBuilder.Dto(docNum: docNum));
+        var result = _validator.TestValidate(new ClientBuilder().WithDocNum(docNum).BuildDto());
 
         Assert.Equal("El número de documento es necesario.", Assert.Single(result.Errors).ErrorMessage);
     }
@@ -49,7 +50,7 @@ public class ClientDtoValidatorTests
     [Fact]
     public void Validate_WhenIdIsDefault_ReportsId()
     {
-        _validator.TestValidate(ClientBuilder.Dto(id: 0))
+        _validator.TestValidate(new ClientBuilder().WithId(0).BuildDto())
             .ShouldHaveValidationErrorFor(x => x.Id)
             .WithErrorMessage("El Id del cliente es necesario.");
     }
@@ -60,14 +61,14 @@ public class ClientDtoValidatorTests
     [InlineData("not-an-email")]
     public void Validate_WhenEmailIsInvalid_ReportsEmail(string? email)
     {
-        _validator.TestValidate(ClientBuilder.Dto(email: email)).ShouldHaveValidationErrorFor(x => x.Email);
+        _validator.TestValidate(new ClientBuilder().WithEmail(email).BuildDto()).ShouldHaveValidationErrorFor(x => x.Email);
     }
 
     [Fact]
     public void Validate_WhenDocumentExceedsMaximumLengths_ReportsBothFields()
     {
         var result = _validator.TestValidate(
-            ClientBuilder.Dto(docType: new string('x', 26), docNum: new string('1', 13)));
+            new ClientBuilder().WithDocType(new string('x', 26)).WithDocNum(new string('1', 13)).BuildDto());
 
         result.ShouldHaveValidationErrorFor(x => x.DocType);
         result.ShouldHaveValidationErrorFor(x => x.DocNum);
