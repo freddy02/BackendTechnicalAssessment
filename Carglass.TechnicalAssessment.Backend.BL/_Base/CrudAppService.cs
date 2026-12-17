@@ -2,7 +2,6 @@ using AutoMapper;
 using Carglass.TechnicalAssessment.Backend.DL.Repositories;
 using Carglass.TechnicalAssessment.Backend.Entities;
 using FluentValidation;
-using Microsoft.Extensions.Logging;
 
 namespace Carglass.TechnicalAssessment.Backend.BL;
 
@@ -14,18 +13,18 @@ internal abstract class CrudAppService<TDto, TEntity> : ICrudAppService<TDto>
     private readonly ICrudRepository<TEntity> _repository;
     private readonly IMapper _mapper;
     private readonly IValidator<TDto> _validator;
-    private readonly ILogger _logger;
+    private readonly IDomainEventPublisher _events;
 
     protected CrudAppService(
         ICrudRepository<TEntity> repository,
         IMapper mapper,
         IValidator<TDto> validator,
-        ILogger logger)
+        IDomainEventPublisher events)
     {
         _repository = repository;
         _mapper = mapper;
         _validator = validator;
-        _logger = logger;
+        _events = events;
     }
 
     protected abstract string EntityDisplayName { get; }
@@ -57,7 +56,7 @@ internal abstract class CrudAppService<TDto, TEntity> : ICrudAppService<TDto>
             _repository.Create(entity);
         }
 
-        _logger.LogInformation("{EntityType} {EntityId} created", typeof(TEntity).Name, entity.Id);
+        _events.Publish(new EntityCreated<TEntity>(entity));
     }
 
     public void Update(TDto item)
@@ -72,7 +71,7 @@ internal abstract class CrudAppService<TDto, TEntity> : ICrudAppService<TDto>
             _repository.Update(entity);
         }
 
-        _logger.LogInformation("{EntityType} {EntityId} updated", typeof(TEntity).Name, entity.Id);
+        _events.Publish(new EntityUpdated<TEntity>(entity));
     }
 
     public void Delete(TDto item)
@@ -85,7 +84,7 @@ internal abstract class CrudAppService<TDto, TEntity> : ICrudAppService<TDto>
             _repository.Delete(entity);
         }
 
-        _logger.LogInformation("{EntityType} {EntityId} deleted", typeof(TEntity).Name, entity.Id);
+        _events.Publish(new EntityDeleted<TEntity>(entity));
     }
 
     protected virtual void EnsureBusinessRules(TEntity entity)

@@ -9,6 +9,7 @@ public class Module : Autofac.Module
     {
         RegisterApplicationServices(builder);
         RegisterCaching(builder);
+        RegisterDomainEvents(builder);
     }
 
     private static void RegisterApplicationServices(ContainerBuilder builder)
@@ -24,5 +25,11 @@ public class Module : Autofac.Module
         builder.RegisterGeneric(typeof(EntityCache<>)).AsSelf().SingleInstance();
         builder.RegisterDecorator<ClientAppServiceCacheDecorator, IClientAppService>();
         builder.RegisterDecorator<ProductAppServiceCacheDecorator, IProductAppService>();
+    }
+
+    private static void RegisterDomainEvents(ContainerBuilder builder)
+    {
+        builder.RegisterType<DomainEventPublisher>().As<IDomainEventPublisher>().InstancePerLifetimeScope();
+        builder.RegisterGeneric(typeof(EntityChangeLogHandler<>)).AsImplementedInterfaces().InstancePerDependency();
     }
 }

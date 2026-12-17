@@ -3,7 +3,6 @@ using Carglass.TechnicalAssessment.Backend.DL.Repositories;
 using Carglass.TechnicalAssessment.Backend.Dtos;
 using Carglass.TechnicalAssessment.Backend.Entities;
 using FluentValidation;
-using Microsoft.Extensions.Logging;
 
 namespace Carglass.TechnicalAssessment.Backend.BL;
 
@@ -15,8 +14,8 @@ internal class ClientAppService : CrudAppService<ClientDto, Client>, IClientAppS
         IClientRepository clientRepository,
         IMapper mapper,
         IValidator<ClientDto> clientValidator,
-        ILogger<ClientAppService> logger)
-        : base(clientRepository, mapper, clientValidator, logger)
+        IDomainEventPublisher events)
+        : base(clientRepository, mapper, clientValidator, events)
     {
         _clientRepository = clientRepository;
     }
