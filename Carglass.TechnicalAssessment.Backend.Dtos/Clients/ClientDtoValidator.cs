@@ -4,11 +4,12 @@ namespace Carglass.TechnicalAssessment.Backend.Dtos;
 
 public class ClientDtoValidator : AbstractValidator<ClientDto>
 {
-    private const string NifDocType = "nif";
-    private const string NifPattern = @"\A[0-9]{8}[A-Za-z]\z";
+    private readonly IReadOnlyDictionary<string, IDocumentValidationStrategy> _documentStrategies;
 
-    public ClientDtoValidator()
+    public ClientDtoValidator(IEnumerable<IDocumentValidationStrategy> documentStrategies)
     {
+        _documentStrategies = documentStrategies.ToDictionary(x => x.DocType, StringComparer.OrdinalIgnoreCase);
+
         RuleFor(x => x.Id)
             .NotEqual(default(int))
             .WithMessage("El Id del cliente es necesario.");
@@ -26,9 +27,8 @@ public class ClientDtoValidator : AbstractValidator<ClientDto>
             .WithMessage("El número de documento tiene una longitud máxima de 12 caracteres.");
 
         RuleFor(x => x.DocNum)
-            .Matches(NifPattern)
-            .WithMessage("El NIF debe estar formado por 8 dígitos y 1 letra.")
-            .When(x => IsNif(x) && !string.IsNullOrWhiteSpace(x.DocNum));
+            .Custom(ValidateDocumentFormat)
+            .When(x => !string.IsNullOrWhiteSpace(x.DocNum));
 
         RuleFor(x => x.Email)
             .NotEmpty()
@@ -37,8 +37,14 @@ public class ClientDtoValidator : AbstractValidator<ClientDto>
             .WithMessage("El email no cumple el formato adecuado.");
     }
 
-    private static bool IsNif(ClientDto client)
+    private void ValidateDocumentFormat(string docNum, ValidationContext<ClientDto> context)
     {
-        return string.Equals(client.DocType, NifDocType, StringComparison.OrdinalIgnoreCase);
+        var docType = context.InstanceToValidate.DocType;
+        if (docType is not null
+            && _documentStrategies.TryGetValue(docType, out var strategy)
+            && !strategy.IsValid(docNum))
+        {
+            context.AddFailure(strategy.ErrorMessage);
+        }
     }
 }
