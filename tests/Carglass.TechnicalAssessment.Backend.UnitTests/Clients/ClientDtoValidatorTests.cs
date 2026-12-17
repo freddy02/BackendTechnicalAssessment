@@ -1,12 +1,13 @@
 using Carglass.TechnicalAssessment.Backend.Dtos;
 using Carglass.TechnicalAssessment.Backend.UnitTests.Builders;
 using FluentValidation.TestHelper;
+using NSubstitute;
 
 namespace Carglass.TechnicalAssessment.Backend.UnitTests.Clients;
 
 public class ClientDtoValidatorTests
 {
-    private readonly ClientDtoValidator _validator = new();
+    private readonly ClientDtoValidator _validator = new(new IDocumentValidationStrategy[] { new NifValidationStrategy() });
 
     [Theory]
     [InlineData("nif", "11223344E")]
@@ -72,5 +73,36 @@ public class ClientDtoValidatorTests
 
         result.ShouldHaveValidationErrorFor(x => x.DocType);
         result.ShouldHaveValidationErrorFor(x => x.DocNum);
+    }
+
+    [Fact]
+    public void Validate_WhenAStrategyIsRegisteredForTheDocType_UsesItsVerdictAndMessage()
+    {
+        var passport = Substitute.For<IDocumentValidationStrategy>();
+        passport.DocType.Returns("passport");
+        passport.ErrorMessage.Returns("El pasaporte no es válido.");
+        passport.IsValid("1234").Returns(false);
+        var validator = new ClientDtoValidator(new[] { passport });
+
+        validator.TestValidate(new ClientBuilder().WithDocType("PASSPORT").WithDocNum("1234").BuildDto())
+            .ShouldHaveValidationErrorFor(x => x.DocNum)
+            .WithErrorMessage("El pasaporte no es válido.");
+    }
+
+    [Fact]
+    public void Validate_WhenNoStrategyIsRegistered_AcceptsAnyDocNum()
+    {
+        var validator = new ClientDtoValidator(Array.Empty<IDocumentValidationStrategy>());
+
+        validator.TestValidate(new ClientBuilder().WithDocNum("not-a-nif").BuildDto())
+            .ShouldNotHaveAnyValidationErrors();
+    }
+
+    [Fact]
+    public void Constructor_WhenTwoStrategiesShareADocType_Throws()
+    {
+        var strategies = new IDocumentValidationStrategy[] { new NifValidationStrategy(), new NifValidationStrategy() };
+
+        Assert.Throws<ArgumentException>(() => new ClientDtoValidator(strategies));
     }
 }
