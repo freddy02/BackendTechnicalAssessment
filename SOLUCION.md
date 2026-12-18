@@ -46,6 +46,8 @@ En ambos casos la API arranca en el entorno `Development`, que incluye credencia
 
 ## Probarla
 
+Para un recorrido paso a paso desde Swagger, con capturas, consulta el [tutorial](docs/tutorial.md). Este apartado resume lo necesario y añade los mismos pasos con curl.
+
 ### Credenciales
 
 Todos los endpoints piden credenciales, salvo el login y el HealthCheck. Sirve cualquiera de estas dos opciones:
