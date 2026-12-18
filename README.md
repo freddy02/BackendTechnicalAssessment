@@ -1,5 +1,7 @@
 # Prueba técnica para Backend
 
+[![CI](https://github.com/freddy02/BackendTechnicalAssessment/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/freddy02/BackendTechnicalAssessment/actions/workflows/ci.yml)
+
 > Cómo arrancar y probar la solución, y las decisiones tomadas: [SOLUCION.md](SOLUCION.md).
 
 

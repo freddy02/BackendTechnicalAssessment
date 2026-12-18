@@ -237,7 +237,6 @@ La API mantiene `net6.0`, el framework del template, y se ejecuta sobre runtimes
 - Los datos están en memoria: se pierden al reiniciar y solo admiten una instancia de la API.
 - El login no limita los intentos fallidos.
 - Los usuarios están en la configuración, no en un proveedor de identidad.
-- Los workflows de GitHub Actions están validados, pero solo se ejecutan al subir el repositorio a GitHub.
 
 ## Despliegue
 
@@ -245,6 +244,10 @@ La API mantiene `net6.0`, el framework del template, y se ejecuta sobre runtimes
 
 - **`.github/workflows/ci.yml`**, en cada push a `main` y en cada pull request: compila, pasa los tests con cobertura, construye la imagen, comprueba que responde y valida los manifiestos de Kubernetes.
 - **`.github/workflows/cd.yml`**, al publicar un tag `vX.Y.Z`: repite el CI y publica la imagen en GitHub Container Registry. Solo despliega si existen la variable `DEPLOY_ENABLED=true` y el secreto `KUBE_CONFIG`.
+
+El CI se ejecuta en GitHub Actions y pasa sus tres trabajos: `test`, `container` y `manifests`. El estado actual está en la [pestaña Actions](https://github.com/freddy02/BackendTechnicalAssessment/actions/workflows/ci.yml). El CD aún no se ha lanzado, porque no se ha publicado ningún tag.
+
+![Ejecución del CI en GitHub Actions con los tres trabajos en verde](docs/img/ci-github-actions.png)
 
 ### Kubernetes
 
