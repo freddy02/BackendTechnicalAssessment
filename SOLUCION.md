@@ -1,8 +1,8 @@
-# Guía de la solución
+# Guía del proyecto
 
-API REST de clientes y productos construida sobre el template de la prueba. Esta guía explica cómo arrancarla, cómo probarla y qué decisiones se tomaron. El enunciado original está en [README.md](README.md).
+Una API REST de clientes y productos construida sobre el template de la prueba. Esta guía explica cómo arrancarla, cómo probarla y qué decisiones se tomaron. El enunciado original está en [README.md](README.md).
 
-## Resumen
+## Resumen de la implementación
 
 | Petición | Estado |
 |---|---|
@@ -13,15 +13,15 @@ API REST de clientes y productos construida sobre el template de la prueba. Esta
 | Renombrar variables | Hecho |
 | CRUD de productos | Hecho |
 | `GET /HealthCheck/KeepAlive` | Hecho |
-| Extra: tests | 152: 108 unitarios y 44 de integración |
-| Extra: validadores registrados de forma genérica | Hecho |
+| Extra: tests | 156: 112 unitarios y 44 de integración |
+| Extra: validadores registrados de forma genérica | Hecho, en `Dtos/Module.cs` |
 | Extra: código mejorable | Ver [Código mejorable del template](#código-mejorable-del-template) |
 
 Además de lo que pide el enunciado: autenticación con JWT o API key, Swagger, errores con formato estándar, caché, Docker, CI/CD con GitHub Actions y manifiestos de Kubernetes.
 
 ## Arrancar la API
 
-### Opción A: Docker (recomendada)
+### Con Docker (recomendada)
 
 No hace falta instalar .NET.
 
@@ -32,7 +32,7 @@ docker compose up --build
 - Swagger: <http://localhost:8080/swagger>
 - Si el puerto 8080 está ocupado: `API_PORT=9090 docker compose up --build`
 
-### Opción B: .NET
+### Con .NET
 
 Requiere el SDK de .NET 10 o superior.
 
@@ -68,7 +68,7 @@ Los datos viven en memoria y se pierden al reiniciar. Al arrancar existen:
 
 ### Recorrido con curl
 
-Los ejemplos usan el puerto de Docker. Con `dotnet run`, cambia `8080` por `5118`.
+Los ejemplos usan la dirección de Docker. Con `dotnet run`, cambia `http://localhost:8080` por `https://localhost:7139`: el puerto HTTP redirige a HTTPS y curl no sigue la redirección. Si el certificado de desarrollo no es de confianza, ejecuta `dotnet dev-certs https --trust` o añade `-k` a curl.
 
 ```sh
 # 1. La API responde, sin credenciales
@@ -139,10 +139,10 @@ docker compose run --rm --build tests
 
 | Tipo | Qué cubren |
 |---|---|
-| Unitarios (108) | Servicios con dobles de NSubstitute, validadores, estrategias de documento, eventos, repositorio, mapeos, caché, fechas y middlewares |
+| Unitarios (112) | Servicios con dobles de NSubstitute, validadores, estrategias de documento, eventos, repositorio, mapeos, caché, fechas y middlewares |
 | Integración (44) | La API completa en memoria con `WebApplicationFactory`: desde la petición HTTP hasta el repositorio, incluidos los JSON del enunciado, la autenticación y 30 altas simultáneas con el mismo documento |
 
-Las funcionalidades se desarrollaron escribiendo antes los tests; en el historial, cada commit `test:` precede al `feat:` que los hace pasar.
+Las funcionalidades se desarrollaron escribiendo antes los tests: en el historial, cada commit `feat:` va precedido de un commit `test:` con sus tests.
 
 ## Estructura
 
@@ -164,7 +164,7 @@ Recorrido de un `POST /clients`: middleware de logging, middleware de errores, a
 ### Funcionalidad
 
 - **`DocNum` único también al actualizar.** El enunciado lo pide al crear, pero sin comprobarlo en el PUT la regla se podría saltar. No distingue mayúsculas.
-- **Solo se valida el formato del NIF, no la letra de control.** Es lo que pide el enunciado, y la letra de su propio ejemplo, `11223344E`, no es la correcta.
+- **Solo se valida el formato del NIF, no la letra de control.** Es lo que se pide en el enunciado, y la letra de su propio ejemplo, `11223344E`, no es la correcta.
 - **Códigos HTTP con significado:** 400 para datos no válidos, 404 para un id inexistente y 409 para un duplicado. El template devolvía 500 o 204.
 - **La comprobación de duplicados y el guardado son atómicos** dentro del proceso. Con una base de datos lo garantizaría un índice único.
 - **Se mantiene el contrato de rutas del template:** `DELETE` con la entidad en el body y `PUT` sin id en la ruta, para no romper a posibles consumidores.
@@ -190,6 +190,20 @@ Los repositorios, servicios, validadores y estrategias se registran por convenci
 - El login responde igual exista o no el usuario.
 - Fuera de `Development` no hay credenciales por defecto.
 
+### Logging
+
+| Qué se registra | Nivel |
+|---|---|
+| Cada petición: método, ruta, código de respuesta y duración | Information |
+| Altas, modificaciones y bajas, con el tipo de entidad y el id, a través de los eventos de dominio | Information |
+| Emisión de tokens | Information |
+| Peticiones rechazadas: datos no válidos, credenciales incorrectas, recurso inexistente o conflicto | Warning |
+| Errores no controlados, con el detalle completo; el cliente solo recibe un mensaje genérico | Error |
+
+- Cada petición lleva un `X-Correlation-Id`, que se devuelve en la respuesta. Si el cliente envía uno válido, se reutiliza; si contiene caracteres no permitidos, se genera otro, para que no se pueda inyectar texto en los logs.
+- Fuera de `Development`, los logs se escriben en JSON, con hora UTC y el `CorrelationId` en cada traza, listos para una plataforma de logs. En `Development` se muestran como texto simple, sin el identificador.
+- No se registran emails ni números de documento.
+
 ### Caché
 
 Las lecturas se guardan 60 segundos y cualquier escritura invalida las de su entidad. Hoy no acelera nada, porque los datos ya están en memoria; muestra cómo se integraría con una base de datos real.
@@ -203,6 +217,10 @@ La API mantiene `net6.0`, el framework del template, y se ejecuta sobre runtimes
 | Problema | Estado |
 |---|---|
 | `ClientAppService` dependía de la clase concreta `ClientIMRepository` | Corregido |
+| `ClientAppService` tenía un constructor vacío y `DL/Module.cs` no registraba ningún repositorio, así que la inyección de dependencias no funcionaba | Corregido |
+| `Create` no validaba el DTO | Corregido: crear y actualizar validan antes de consultar el repositorio |
+| Los errores de validación se juntaban en un único texto | Corregido: se devuelve el error de cada campo |
+| Los validadores se registraban uno a uno en `Dtos/Module.cs` | Corregido: se registran de forma genérica |
 | Se lanzaba `Exception` genérica, que acababa en un 500 | Corregido, con excepciones propias |
 | La interfaz `ICrudAppService` estaba en un archivo llamado `ICrudRepository.cs` | Corregido |
 | El validador de clientes hablaba del «Id del producto» | Corregido |
@@ -238,18 +256,3 @@ kubectl apply -k k8s
 Antes hay que rellenar `secret.local.yaml`, que git ignora, y ajustar el dominio en `ingress.yaml` y la imagen en `kustomization.yaml`. `PasswordHash` se genera con `PasswordHasher` de ASP.NET Core Identity.
 
 Se despliega una sola réplica a propósito: con los datos en memoria, cada réplica tendría los suyos.
-
-### En Azure
-
-1. La imagen, en Azure Container Registry, publicada desde GitHub Actions con identidad federada.
-2. La API, en Azure Container Apps. AKS, con estos mismos manifiestos, solo si ya existe un clúster.
-3. Los secretos, en Key Vault, leídos con identidad administrada.
-4. Azure SQL en lugar de la memoria y Azure Cache for Redis en lugar de la caché local. Con eso ya se podría escalar a varias réplicas.
-5. Trazas en Application Insights y alertas sobre `KeepAlive`.
-
-## Siguientes pasos
-
-- Persistencia real con Entity Framework y un índice único en `DocNum`.
-- Límite de intentos en el login.
-- Proveedor de identidad externo.
-- Migración a una versión de .NET con soporte.
