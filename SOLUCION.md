@@ -1,105 +1,232 @@
-# Solución
+# Guía de la solución
 
-API de clientes y productos con autenticación, caché, tests, contenedores, CI/CD y manifiestos de Kubernetes. El enunciado original está en [README.md](README.md).
+API REST de clientes y productos construida sobre el template de la prueba. Esta guía explica cómo arrancarla, cómo probarla y qué decisiones se tomaron. El enunciado original está en [README.md](README.md).
 
-## Cómo ejecutarla
+## Resumen
 
-Con Docker, sin instalar .NET:
+| Petición | Estado |
+|---|---|
+| Recuperar el CRUD de clientes | Hecho |
+| `DocNum` único | Hecho, al crear y también al actualizar |
+| Validar el formato del NIF con regex, solo cuando `DocType` es `nif` | Hecho |
+| Inversión de dependencias en `ClientAppService` | Hecho |
+| Renombrar variables | Hecho |
+| CRUD de productos | Hecho |
+| `GET /HealthCheck/KeepAlive` | Hecho |
+| Extra: tests | 152: 108 unitarios y 44 de integración |
+| Extra: validadores registrados de forma genérica | Hecho |
+| Extra: código mejorable | Ver [Código mejorable del template](#código-mejorable-del-template) |
+
+Además de lo que pide el enunciado: autenticación con JWT o API key, Swagger, errores con formato estándar, caché, Docker, CI/CD con GitHub Actions y manifiestos de Kubernetes.
+
+## Arrancar la API
+
+### Opción A: Docker (recomendada)
+
+No hace falta instalar .NET.
 
 ```sh
 docker compose up --build
 ```
 
-Swagger queda en <http://localhost:8080/swagger>. Si el puerto está ocupado, se cambia con la variable `API_PORT`.
+- Swagger: <http://localhost:8080/swagger>
+- Si el puerto 8080 está ocupado: `API_PORT=9090 docker compose up --build`
 
-Con el SDK de .NET 10 o superior:
+### Opción B: .NET
+
+Requiere el SDK de .NET 10 o superior.
 
 ```sh
 dotnet run --project Carglass.TechnicalAssessment.Backend.Api
 ```
 
-Swagger queda en <https://localhost:7139/swagger>.
+- Swagger: <https://localhost:7139/swagger>, o <http://localhost:5118/swagger>
 
-### Credenciales de desarrollo
+En ambos casos la API arranca en el entorno `Development`, que incluye credenciales de prueba y Swagger.
 
-Todos los endpoints exigen credenciales, salvo `POST /auth/login` y `GET /HealthCheck/KeepAlive`. Sirve cualquiera de las dos opciones, también desde el botón *Authorize* de Swagger:
+## Probarla
 
-| Opción | Uso |
+### Credenciales
+
+Todos los endpoints piden credenciales, salvo el login y el HealthCheck. Sirve cualquiera de estas dos opciones:
+
+| Opción | Cómo |
 |---|---|
 | API key | Cabecera `X-Api-Key: development-only-api-key` |
-| JWT | `POST /auth/login` con `{"username":"demo","password":"Demo-Pass-2026"}` y cabecera `Authorization: Bearer <token>` |
+| JWT | `POST /auth/login` con usuario `demo` y contraseña `Demo-Pass-2026`; después, cabecera `Authorization: Bearer <token>` |
 
-Solo son válidas en el entorno `Development`. En cualquier otro, la API no arranca si falta la clave de firma.
+En Swagger, pulsa **Authorize** e introduce la API key o el token.
 
-## Endpoints
+Estas credenciales solo existen en `Development`. En cualquier otro entorno hay que configurarlas, y la API no arranca si falta la clave de firma de los tokens.
+
+### Datos iniciales
+
+Los datos viven en memoria y se pierden al reiniciar. Al arrancar existen:
+
+- El cliente `1`, con NIF `11223344E`.
+- El producto `1111111`.
+
+### Recorrido con curl
+
+Los ejemplos usan el puerto de Docker. Con `dotnet run`, cambia `8080` por `5118`.
+
+```sh
+# 1. La API responde, sin credenciales
+curl http://localhost:8080/HealthCheck/KeepAlive
+
+# 2. Sin credenciales: 401
+curl -i http://localhost:8080/clients
+
+# 3. Obtener un token
+curl -X POST http://localhost:8080/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"username":"demo","password":"Demo-Pass-2026"}'
+
+# 4. Listar clientes con el token
+curl http://localhost:8080/clients -H "Authorization: Bearer <token>"
+
+# 5. Crear un cliente con la API key: 201
+curl -i -X POST http://localhost:8080/clients \
+  -H "X-Api-Key: development-only-api-key" -H "Content-Type: application/json" \
+  -d '{"id":2,"docType":"nif","docNum":"87654321X","email":"ada@sample.com","givenName":"Ada","familyName1":"Lovelace","phone":"600600600"}'
+
+# 6. NIF mal formado: 400
+curl -X POST http://localhost:8080/clients \
+  -H "X-Api-Key: development-only-api-key" -H "Content-Type: application/json" \
+  -d '{"id":3,"docType":"nif","docNum":"1234","email":"a@sample.com"}'
+
+# 7. DocNum que ya existe: 409
+curl -i -X POST http://localhost:8080/clients \
+  -H "X-Api-Key: development-only-api-key" -H "Content-Type: application/json" \
+  -d '{"id":4,"docType":"nif","docNum":"11223344E","email":"b@sample.com"}'
+```
+
+Los errores siguen el estándar `application/problem+json` e indican el campo que falla:
+
+```json
+{
+  "title": "El cliente especificado no cumple los requisitos de validación.",
+  "status": 400,
+  "errors": { "DocNum": ["El NIF debe estar formado por 8 dígitos y 1 letra."] }
+}
+```
+
+### Endpoints
 
 | Método | Ruta | Respuestas |
 |---|---|---|
 | GET | `/clients`, `/products` | 200 |
 | GET | `/clients/{id}`, `/products/{id}` | 200, 404 |
 | POST | `/clients`, `/products` | 201, 400, 409 |
-| PUT | `/clients`, `/products` | 200, 400, 404 (409 en clientes) |
-| DELETE | `/clients`, `/products` (id en el body) | 200, 404 |
+| PUT | `/clients`, `/products` | 200, 400, 404; 409 en clientes |
+| DELETE | `/clients`, `/products`, con la entidad en el body | 200, 404 |
 | POST | `/auth/login` | 200, 400, 401 |
 | GET | `/HealthCheck/KeepAlive` | 200 |
 
-Los errores siguen el formato `application/problem+json`.
+En los productos, `soldAt` usa el formato del enunciado, `yyyy-MM-dd HH:mm:ss`. También se acepta ISO 8601 al enviar datos.
 
-## Tests
+## Ejecutar los tests
 
 ```sh
 dotnet test
+```
+
+O sin instalar .NET:
+
+```sh
 docker compose run --rm --build tests
 ```
 
-- **Unitarios:** servicios con dobles, validadores, repositorio, mapeos, caché, serialización y middlewares.
-- **Integración:** la API completa en memoria, desde el endpoint hasta el repositorio, incluidos los JSON del enunciado, la autenticación y las altas simultáneas.
+| Tipo | Qué cubren |
+|---|---|
+| Unitarios (108) | Servicios con dobles de NSubstitute, validadores, estrategias de documento, eventos, repositorio, mapeos, caché, fechas y middlewares |
+| Integración (44) | La API completa en memoria con `WebApplicationFactory`: desde la petición HTTP hasta el repositorio, incluidos los JSON del enunciado, la autenticación y 30 altas simultáneas con el mismo documento |
 
-Cada funcionalidad se ha desarrollado partiendo de tests en rojo, como refleja el historial de commits.
+Las funcionalidades se desarrollaron escribiendo antes los tests; en el historial, cada commit `test:` precede al `feat:` que los hace pasar.
 
-## Diseño
+## Estructura
 
-| Patrón | Dónde | Motivo |
-|---|---|---|
-| Repository | `ICrudRepository`, `IClientRepository` | Los servicios dependen de abstracciones |
-| Template Method | `CrudAppService` | El flujo del CRUD es común; cada entidad añade solo sus reglas |
-| Decorator | `CrudAppServiceCacheDecorator` | La caché no toca la lógica de negocio |
-| Strategy | `IDocumentValidationStrategy`, `NifValidationStrategy` | Cada tipo de documento tiene su validación; los tipos sin estrategia, como NIE o CIF, no se comprueban |
-| Observer | `IDomainEventPublisher`, `IDomainEventHandler<T>`, `EntityChangeLogHandler<T>` | Las altas, modificaciones y bajas publican un evento; los efectos secundarios se suscriben sin tocar el servicio |
-| Builder | `ClientBuilder`, `ProductBuilder` (tests) | Datos de prueba válidos por defecto; cada test indica solo lo que le importa |
-| Middleware | `ExceptionHandlingMiddleware`, `RequestLoggingMiddleware` | Errores y trazas en un único punto, con `X-Correlation-Id` |
+Se mantienen las capas del template:
 
-Añadir una entidad no requiere registrar su repositorio, servicio ni validador: se localizan por convención. Solo se declara el decorador si se quiere caché. Del mismo modo, un tipo de documento nuevo solo necesita su clase de estrategia, y un efecto secundario nuevo, su handler.
+| Proyecto | Responsabilidad |
+|---|---|
+| `Api` | HTTP: controllers, autenticación, middlewares y Swagger |
+| `BL` | Reglas de negocio: servicios, excepciones, mapeos, caché y eventos |
+| `DL` | Acceso a datos: repositorios en memoria |
+| `Dtos` | Contratos de entrada y salida, con sus validadores |
+| `Entities` | Entidades internas |
+| `tests/` | Tests unitarios y de integración |
 
-Si un handler falla, el error se registra y la operación no se deshace: el cambio ya está guardado y los efectos secundarios no deben anularlo.
+Recorrido de un `POST /clients`: middleware de logging, middleware de errores, autenticación, `ClientsController`, decorador de caché, validación del DTO, comprobación de Id y `DocNum` libres, guardado, publicación del evento `EntityCreated`.
 
 ## Decisiones
 
-- **`DocNum` único también al actualizar.** El enunciado solo menciona la inserción, pero sin esta comprobación la regla se podría saltar con un PUT. No distingue mayúsculas.
-- **Solo se valida el formato del NIF, no su letra de control.** Es lo que pide el enunciado, y la letra de su propio ejemplo (`11223344E`) no es la que corresponde.
-- **`soldAt` usa `yyyy-MM-dd HH:mm:ss`**, como en el enunciado. También se acepta ISO 8601 en la entrada.
-- **Los repositorios son singleton**, porque los datos viven en memoria.
-- **La comprobación y la escritura son atómicas** dentro del proceso. Con una base de datos, lo garantizaría un índice único.
-- **La API mantiene `net6.0`**, el framework del template, y puede ejecutarse sobre runtimes posteriores. La imagen usa el runtime de .NET 10. Los tests apuntan a `net10.0`.
+### Funcionalidad
+
+- **`DocNum` único también al actualizar.** El enunciado lo pide al crear, pero sin comprobarlo en el PUT la regla se podría saltar. No distingue mayúsculas.
+- **Solo se valida el formato del NIF, no la letra de control.** Es lo que pide el enunciado, y la letra de su propio ejemplo, `11223344E`, no es la correcta.
+- **Códigos HTTP con significado:** 400 para datos no válidos, 404 para un id inexistente y 409 para un duplicado. El template devolvía 500 o 204.
+- **La comprobación de duplicados y el guardado son atómicos** dentro del proceso. Con una base de datos lo garantizaría un índice único.
+- **Se mantiene el contrato de rutas del template:** `DELETE` con la entidad en el body y `PUT` sin id en la ruta, para no romper a posibles consumidores.
+
+### Diseño
+
+| Patrón | Dónde | Para qué |
+|---|---|---|
+| Repository | `ICrudRepository`, `IClientRepository` | Los servicios dependen de interfaces, no de la memoria |
+| Template Method | `CrudAppService` | Clientes y productos comparten el flujo del CRUD; cada uno añade sus reglas |
+| Decorator | `CrudAppServiceCacheDecorator` | La caché se añade sin tocar la lógica de negocio |
+| Strategy | `IDocumentValidationStrategy`, `NifValidationStrategy` | Una validación por tipo de documento; los tipos sin estrategia, como NIE o CIF, no se comprueban |
+| Observer | `IDomainEventPublisher`, `EntityChangeLogHandler<T>` | Las escrituras publican un evento y los efectos secundarios se suscriben a él |
+| Builder | `ClientBuilder`, `ProductBuilder`, en los tests | Datos de prueba válidos por defecto |
+
+Los repositorios, servicios, validadores y estrategias se registran por convención: añadir una entidad o un tipo de documento no requiere tocar la configuración de dependencias.
+
+### Seguridad
+
+- **Cerrado por defecto:** un endpoint nuevo exige credenciales aunque se olvide `[Authorize]`.
+- JWT para personas y API key para otros sistemas.
+- Contraseñas guardadas con el hash de ASP.NET Core Identity y API keys comparadas en tiempo constante.
+- El login responde igual exista o no el usuario.
+- Fuera de `Development` no hay credenciales por defecto.
+
+### Caché
+
+Las lecturas se guardan 60 segundos y cualquier escritura invalida las de su entidad. Hoy no acelera nada, porque los datos ya están en memoria; muestra cómo se integraría con una base de datos real.
+
+### Plataforma
+
+La API mantiene `net6.0`, el framework del template, y se ejecuta sobre runtimes posteriores. La imagen Docker usa el runtime de .NET 10, y los tests apuntan a `net10.0` porque el paquete de pruebas de .NET 6 falla sobre ese runtime.
 
 ## Código mejorable del template
 
-- `ClientAppService` dependía de la clase concreta `ClientIMRepository`, lo que incumplía la inversión de dependencias. **Corregido.**
-- Se lanzaba `Exception` genérica, que acababa en un 500. **Corregido** con excepciones propias.
-- La interfaz `ICrudAppService` estaba en un archivo llamado `ICrudRepository.cs`. **Corregido.**
-- El validador de clientes hablaba del "Id del producto". **Corregido.**
-- Un id inexistente respondía 204 en lugar de 404. **Corregido.**
-- `DELETE` recibe la entidad en el body y `PUT` no lleva el id en la ruta. Se mantiene para respetar el contrato; lo habitual sería `/clients/{id}`.
-- `GetById(params object[] keyValues)` pierde el tipado de la clave. Se mantiene; una interfaz `ICrudRepository<TEntity, TKey>` sería más segura.
-- .NET 6 está fuera de soporte. Convendría migrar la API a una versión LTS vigente.
-- AutoMapper 12.0.1 tiene vulnerabilidades conocidas y las versiones recientes usan licencia comercial. Con mapeos tan sencillos, la alternativa sería hacerlos a mano.
+| Problema | Estado |
+|---|---|
+| `ClientAppService` dependía de la clase concreta `ClientIMRepository` | Corregido |
+| Se lanzaba `Exception` genérica, que acababa en un 500 | Corregido, con excepciones propias |
+| La interfaz `ICrudAppService` estaba en un archivo llamado `ICrudRepository.cs` | Corregido |
+| El validador de clientes hablaba del «Id del producto» | Corregido |
+| Un id inexistente respondía 204 en lugar de 404 | Corregido |
+| `DELETE` con body y `PUT` sin id en la ruta | Se mantiene por compatibilidad; lo habitual sería `/clients/{id}` |
+| `GetById(params object[] keyValues)` pierde el tipado de la clave | Se mantiene; una interfaz `ICrudRepository<TEntity, TKey>` sería más segura |
+| .NET 6 está fuera de soporte | Se mantiene; conviene migrar a una versión LTS vigente |
+| AutoMapper 12.0.1 tiene vulnerabilidades conocidas, y las versiones nuevas usan licencia comercial | Se mantiene; con mapeos tan sencillos se podrían escribir a mano |
 
-## CI/CD
+## Limitaciones
 
-- **`ci.yml`**, en cada push a `main` y en cada pull request: compila, ejecuta los tests con cobertura, construye la imagen, hace una prueba de humo y valida los manifiestos.
-- **`cd.yml`**, al publicar un tag `vX.Y.Z`: repite el CI y publica la imagen en GitHub Container Registry. Solo despliega si existen la variable `DEPLOY_ENABLED=true` y el secreto `KUBE_CONFIG`.
+- Los datos están en memoria: se pierden al reiniciar y solo admiten una instancia de la API.
+- El login no limita los intentos fallidos.
+- Los usuarios están en la configuración, no en un proveedor de identidad.
+- Los workflows de GitHub Actions están validados, pero solo se ejecutan al subir el repositorio a GitHub.
 
-## Kubernetes
+## Despliegue
+
+### CI/CD
+
+- **`.github/workflows/ci.yml`**, en cada push a `main` y en cada pull request: compila, pasa los tests con cobertura, construye la imagen, comprueba que responde y valida los manifiestos de Kubernetes.
+- **`.github/workflows/cd.yml`**, al publicar un tag `vX.Y.Z`: repite el CI y publica la imagen en GitHub Container Registry. Solo despliega si existen la variable `DEPLOY_ENABLED=true` y el secreto `KUBE_CONFIG`.
+
+### Kubernetes
 
 ```sh
 cp k8s/secret.example.yaml k8s/secret.local.yaml
@@ -108,20 +235,21 @@ kubectl apply -f k8s/secret.local.yaml
 kubectl apply -k k8s
 ```
 
-Antes hay que rellenar `secret.local.yaml`, que git ignora, y ajustar el dominio en `ingress.yaml` y la imagen en `kustomization.yaml`. `PasswordHash` es el resultado de `PasswordHasher` de ASP.NET Core Identity.
+Antes hay que rellenar `secret.local.yaml`, que git ignora, y ajustar el dominio en `ingress.yaml` y la imagen en `kustomization.yaml`. `PasswordHash` se genera con `PasswordHasher` de ASP.NET Core Identity.
 
-Se despliega **una sola réplica** a propósito: con los datos en memoria, cada réplica tendría los suyos. Por el mismo motivo, los datos se pierden al reiniciar.
+Se despliega una sola réplica a propósito: con los datos en memoria, cada réplica tendría los suyos.
 
-## Despliegue en Azure
+### En Azure
 
-1. Imagen en Azure Container Registry, publicada desde GitHub Actions con identidad federada, sin contraseñas guardadas.
-2. Ejecución en Azure Container Apps, suficiente para una única API. AKS, con estos mismos manifiestos, tendría sentido si ya existe un clúster.
-3. Secretos en Key Vault, leídos mediante identidad administrada.
-4. Azure SQL en lugar de los repositorios en memoria y Azure Cache for Redis en lugar de la caché local. A partir de ahí se podría escalar a varias réplicas.
+1. La imagen, en Azure Container Registry, publicada desde GitHub Actions con identidad federada.
+2. La API, en Azure Container Apps. AKS, con estos mismos manifiestos, solo si ya existe un clúster.
+3. Los secretos, en Key Vault, leídos con identidad administrada.
+4. Azure SQL en lugar de la memoria y Azure Cache for Redis en lugar de la caché local. Con eso ya se podría escalar a varias réplicas.
 5. Trazas en Application Insights y alertas sobre `KeepAlive`.
 
 ## Siguientes pasos
 
-- Persistencia real.
+- Persistencia real con Entity Framework y un índice único en `DocNum`.
 - Límite de intentos en el login.
-- Proveedor de identidad externo en lugar de usuarios en configuración.
+- Proveedor de identidad externo.
+- Migración a una versión de .NET con soporte.

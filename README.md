@@ -1,6 +1,6 @@
 # Prueba técnica para Backend
 
-> La solución, cómo ejecutarla y las decisiones tomadas están en [SOLUCION.md](SOLUCION.md).
+> Cómo arrancar y probar la solución, y las decisiones tomadas: [SOLUCION.md](SOLUCION.md).
 
 
 Disponemos del esqueleto de una API con una arquitectura por capas con un CRUD (casi) funcional.
