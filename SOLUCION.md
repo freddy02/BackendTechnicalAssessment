@@ -64,9 +64,14 @@ Cada funcionalidad se ha desarrollado partiendo de tests en rojo, como refleja e
 | Repository | `ICrudRepository`, `IClientRepository` | Los servicios dependen de abstracciones |
 | Template Method | `CrudAppService` | El flujo del CRUD es común; cada entidad añade solo sus reglas |
 | Decorator | `CrudAppServiceCacheDecorator` | La caché no toca la lógica de negocio |
+| Strategy | `IDocumentValidationStrategy`, `NifValidationStrategy` | Cada tipo de documento tiene su validación; los tipos sin estrategia, como NIE o CIF, no se comprueban |
+| Observer | `IDomainEventPublisher`, `IDomainEventHandler<T>`, `EntityChangeLogHandler<T>` | Las altas, modificaciones y bajas publican un evento; los efectos secundarios se suscriben sin tocar el servicio |
+| Builder | `ClientBuilder`, `ProductBuilder` (tests) | Datos de prueba válidos por defecto; cada test indica solo lo que le importa |
 | Middleware | `ExceptionHandlingMiddleware`, `RequestLoggingMiddleware` | Errores y trazas en un único punto, con `X-Correlation-Id` |
 
-Añadir una entidad no requiere registrar su repositorio, servicio ni validador: se localizan por convención. Solo se declara el decorador si se quiere caché.
+Añadir una entidad no requiere registrar su repositorio, servicio ni validador: se localizan por convención. Solo se declara el decorador si se quiere caché. Del mismo modo, un tipo de documento nuevo solo necesita su clase de estrategia, y un efecto secundario nuevo, su handler.
+
+Si un handler falla, el error se registra y la operación no se deshace: el cambio ya está guardado y los efectos secundarios no deben anularlo.
 
 ## Decisiones
 
